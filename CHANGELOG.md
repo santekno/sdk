@@ -52,6 +52,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `jwtx`: JWT sign/verify (HS256, HS512, RS256) using stdlib crypto only
 - `hashx`: Argon2id and bcrypt password hashing, HMAC helpers
 - `cryptox`: AES-GCM, ChaCha20-Poly1305, RSA-OAEP, Ed25519 primitives
+- `cryptox`: `EncryptAESGCMWithAAD` and `DecryptAESGCMWithAAD` (AES-256-GCM with associated data)
 - `ctxx`: Typed context key helpers (user_id, request_id, tenant_id)
 - `errx`: Structured application errors with codes, HTTP status, and detail chains
 - `slicex`: Generic slice utilities (Map, Filter, Reduce, GroupBy, ParallelMap, …)
