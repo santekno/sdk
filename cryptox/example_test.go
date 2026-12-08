@@ -32,3 +32,13 @@ func ExampleGenerateAESKey() {
 	fmt.Println(len(key))
 	// Output: 32
 }
+
+func ExampleEncryptAESGCMWithAAD() {
+	key, _ := cryptox.GenerateAESKey()
+	aad := []byte("row-42|refresh-token")
+	ct, _ := cryptox.EncryptAESGCMWithAAD(key, []byte("secret"), aad)
+	pt, _ := cryptox.DecryptAESGCMWithAAD(key, ct, aad)
+	_, err := cryptox.DecryptAESGCMWithAAD(key, ct, []byte("row-43|refresh-token"))
+	fmt.Println(string(pt), err != nil)
+	// Output: secret true
+}

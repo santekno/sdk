@@ -18,14 +18,22 @@ var ErrInvalidKey = errors.New("cryptox: invalid key length")
 // 32 bytes. The returned ciphertext has the nonce prepended (12 bytes nonce
 // + ciphertext + 16-byte auth tag).
 func EncryptAESGCM(key, plaintext []byte) ([]byte, error) {
-	if len(key) != AESKeyLen {
-		return nil, fmt.Errorf("%w: AES-256-GCM requires a %d-byte key", ErrInvalidKey, AESKeyLen)
-	}
-	block, err := aes.NewCipher(key)
-	if err != nil {
-		return nil, err
-	}
-	gcm, err := cipher.NewGCM(block)
+	return EncryptAESGCMWithAAD(key, plaintext, nil)
+}
+
+// DecryptAESGCM decrypts a payload produced by EncryptAESGCM.
+func DecryptAESGCM(key, ciphertext []byte) ([]byte, error) {
+	return DecryptAESGCMWithAAD(key, ciphertext, nil)
+}
+
+// EncryptAESGCMWithAAD encrypts plaintext using AES-256-GCM and binds the
+// ciphertext to aad (additional authenticated data, for example a row id plus
+// a purpose string). The aad is authenticated but not encrypted and is not
+// stored in the output; the caller must supply the same aad to decrypt. The
+// output format is identical to EncryptAESGCM. A nil aad and an empty aad are
+// equivalent (EncryptAESGCM is this function with nil aad).
+func EncryptAESGCMWithAAD(key, plaintext, aad []byte) ([]byte, error) {
+	gcm, err := newGCM(key)
 	if err != nil {
 		return nil, err
 	}
@@ -33,23 +41,13 @@ func EncryptAESGCM(key, plaintext []byte) ([]byte, error) {
 	if _, err := rand.Read(nonce); err != nil {
 		return nil, err
 	}
-	ct := gcm.Seal(nil, nonce, plaintext, nil)
-	out := make([]byte, 0, len(nonce)+len(ct))
-	out = append(out, nonce...)
-	out = append(out, ct...)
-	return out, nil
+	return gcm.Seal(nonce, nonce, plaintext, aad), nil
 }
 
-// DecryptAESGCM decrypts a payload produced by EncryptAESGCM.
-func DecryptAESGCM(key, ciphertext []byte) ([]byte, error) {
-	if len(key) != AESKeyLen {
-		return nil, fmt.Errorf("%w: AES-256-GCM requires a %d-byte key", ErrInvalidKey, AESKeyLen)
-	}
-	block, err := aes.NewCipher(key)
-	if err != nil {
-		return nil, err
-	}
-	gcm, err := cipher.NewGCM(block)
+// DecryptAESGCMWithAAD decrypts a payload produced by EncryptAESGCMWithAAD.
+// It fails if aad differs from the value used at encryption time.
+func DecryptAESGCMWithAAD(key, ciphertext, aad []byte) ([]byte, error) {
+	gcm, err := newGCM(key)
 	if err != nil {
 		return nil, err
 	}
@@ -57,7 +55,18 @@ func DecryptAESGCM(key, ciphertext []byte) ([]byte, error) {
 		return nil, errors.New("cryptox: ciphertext too short")
 	}
 	nonce, body := ciphertext[:gcm.NonceSize()], ciphertext[gcm.NonceSize():]
-	return gcm.Open(nil, nonce, body, nil)
+	return gcm.Open(nil, nonce, body, aad)
+}
+
+func newGCM(key []byte) (cipher.AEAD, error) {
+	if len(key) != AESKeyLen {
+		return nil, fmt.Errorf("%w: AES-256-GCM requires a %d-byte key", ErrInvalidKey, AESKeyLen)
+	}
+	block, err := aes.NewCipher(key)
+	if err != nil {
+		return nil, err
+	}
+	return cipher.NewGCM(block)
 }
 
 // GenerateAESKey returns a fresh random 32-byte key suitable for AES-256.
